@@ -148,7 +148,8 @@ find_package(NeMoSpeech REQUIRED COMPONENTS ASR)
 target_link_libraries(my_app PRIVATE NeMoSpeech::ASR)
 ```
 
-See [native SDK integration](docs/sdk.md) for in-process C/C++ usage, or
+See [native SDK integration](docs/sdk.md) for in-process C/C++ usage,
+[Rust ASR bindings](bindings/rust/README.md) for Rust usage, and
 [client integration](docs/clients.md) for OpenAI SDK, curl, and Riva-compatible
 gRPC usage.
 
@@ -180,6 +181,7 @@ Windows, and container instructions are in
 | [Servers](docs/server.md) | HTTP playground/realtime serving and the separate Riva-compatible gRPC server |
 | [HTTP API reference](docs/api.md) | Every endpoint's request fields, responses, and the realtime protocol |
 | [Native SDK](docs/sdk.md) | CMake components, C ABI lifetimes, threading, and examples |
+| [Rust ASR bindings](bindings/rust/README.md) | Safe offline and streaming Rust ASR, Cargo builds, and native linking |
 | [Client integration](docs/clients.md) | OpenAI SDKs, curl, and Riva gRPC clients |
 | [Troubleshooting](docs/troubleshooting.md) | `doctor` output and common runtime failures |
 | [Build from source](docs/build.md) | Presets, optional components, dependencies, containers, and artifacts |

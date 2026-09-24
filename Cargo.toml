@@ -1,0 +1,4 @@
+[workspace]
+members = ["bindings/rust/sys", "bindings/rust/nemo-speech"]
+resolver = "2"
+

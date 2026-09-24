@@ -1,0 +1,15 @@
+[package]
+name = "nemo-speech-sys"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Raw ASR C ABI bindings for NeMo-Speech.cpp"
+links = "nemo_speech_asr_c"
+build = "build.rs"
+
+[features]
+default = []
+cuda = []
+metal = []
+vulkan = []

@@ -17,15 +17,31 @@ COMMIT=31646a467d2051eb904e0b45de3a73e91fe1c1e3
 if [ ! -d "$SOURCE/.git" ]; then
     git clone --filter=blob:none --no-checkout https://github.com/google/sentencepiece.git "$SOURCE"
 fi
-git -C "$SOURCE" fetch --depth 1 origin "$COMMIT"
+if ! git -C "$SOURCE" cat-file -e "${COMMIT}^{commit}" 2>/dev/null; then
+    git -C "$SOURCE" fetch --depth 1 origin "$COMMIT"
+fi
 git -C "$SOURCE" checkout --quiet "$COMMIT"
 
-cmake -G Ninja -S "$SOURCE" -B "$BUILD" \
+if [ -n "${CMAKE_GENERATOR:-}" ]; then
+    GENERATOR="$CMAKE_GENERATOR"
+elif command -v ninja >/dev/null 2>&1; then
+    GENERATOR=Ninja
+else
+    GENERATOR="Unix Makefiles"
+fi
+if [ -f "$BUILD/CMakeCache.txt" ]; then
+    CACHED_GENERATOR="$(sed -n 's/^CMAKE_GENERATOR:INTERNAL=//p' "$BUILD/CMakeCache.txt")"
+    if [ "$CACHED_GENERATOR" != "$GENERATOR" ]; then
+        rm -rf "$BUILD"
+    fi
+fi
+
+cmake -G "$GENERATOR" -S "$SOURCE" -B "$BUILD" \
     -DCMAKE_BUILD_TYPE=Release \
     -DSPM_BUILD_TEST=OFF \
     -DSPM_ENABLE_SHARED=OFF \
     -DSPM_ENABLE_TCMALLOC=OFF
-cmake --build "$BUILD" --target sentencepiece-static -j "$JOBS"
+cmake --build "$BUILD" --target sentencepiece-static --parallel "$JOBS"
 
 install -d "$PREFIX/lib" "$PREFIX/include"
 install -m 0644 "$BUILD/src/libsentencepiece.a" "$PREFIX/lib/libsentencepiece.a"

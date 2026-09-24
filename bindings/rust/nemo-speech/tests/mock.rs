@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+use nemo_speech::{RecognitionOptions, Recognizer, RecognizerConfig, SpeechContext};
+
+#[test]
+fn offline_and_streaming_own_results() {
+    if std::env::var_os("NEMO_SPEECH_TEST_MOCK").is_none() {
+        return;
+    }
+    let recognizer = Recognizer::new(&RecognizerConfig::new("mock.gguf")).unwrap();
+    let options = RecognitionOptions {
+        language_code: Some("en-US".into()),
+        enable_word_time_offsets: true,
+        speech_contexts: vec![SpeechContext {
+            phrases: vec!["hello".into()],
+            boost: 2.0,
+        }],
+        ..Default::default()
+    };
+    let result = recognizer.recognize(&[0.0; 160], 16000, &options).unwrap();
+    assert_eq!(result.text(), Some("hello world"));
+    assert_eq!(result.alternatives[0].words[0].speaker_tag, 2);
+    assert_eq!(result.alternatives[0].language_codes, ["en-US"]);
+    let mut stream = recognizer.stream(&options).unwrap();
+    stream.push(&[0.0; 16], 16000).unwrap();
+    assert!(stream.push(&[0.0; 16], 8000).is_err());
+    assert!(stream.poll().unwrap().is_none());
+    stream.force_endpoint().unwrap();
+    stream.finish().unwrap();
+    assert!(stream.push(&[0.0], 16000).is_err());
+    assert_eq!(stream.poll().unwrap().unwrap().text(), Some("hello world"));
+    assert!(stream.poll().unwrap().is_none());
+}
+
+#[test]
+fn native_error_is_copied() {
+    if std::env::var_os("NEMO_SPEECH_TEST_MOCK").is_none() {
+        return;
+    }
+    let recognizer = Recognizer::new(&RecognizerConfig::new("mock.gguf")).unwrap();
+    let options = RecognitionOptions {
+        language_code: Some("error".into()),
+        ..Default::default()
+    };
+    let error = recognizer.recognize(&[0.0], 16000, &options).unwrap_err();
+    assert_eq!(error.status, 3);
+    assert_eq!(error.message, "mock error");
+}

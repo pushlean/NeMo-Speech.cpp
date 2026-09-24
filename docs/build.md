@@ -208,11 +208,19 @@ STATIC=1 scripts/build_itn_deps.sh
 ```
 
 On Linux, normalization builds also require the static SentencePiece
-dependency:
+dependency. For a pinned SentencePiece build that CMake finds under the default
+`NEMO_SPEECH_DEPENDENCY_PREFIX` (`.deps`), run:
 
 ```bash
 scripts/build_sentencepiece_static.sh
+scripts/configure.sh cpu-asr
+cmake --build --preset cpu-asr
 ```
+
+The first invocation fetches a fixed SentencePiece commit; later invocations
+reuse the local source without network access. To use a different dependency
+prefix, set `PREFIX=/path/to/deps/sentencepiece` for the script and pass
+`-DNEMO_SPEECH_DEPENDENCY_PREFIX=/path/to/deps` when configuring CMake.
 
 See the component model and configuration guides for runtime companion assets.
 

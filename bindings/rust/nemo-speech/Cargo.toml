@@ -1,0 +1,17 @@
+[package]
+name = "nemo-speech"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+description = "Safe Rust ASR bindings for NeMo-Speech.cpp"
+build = "build.rs"
+
+[features]
+default = []
+cuda = ["nemo-speech-sys/cuda"]
+metal = ["nemo-speech-sys/metal"]
+vulkan = ["nemo-speech-sys/vulkan"]
+
+[dependencies]
+nemo-speech-sys = { path = "../sys", version = "0.1.0", default-features = false }
