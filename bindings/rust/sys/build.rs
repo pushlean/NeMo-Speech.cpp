@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 use std::{
-    env, fs,
+    env, fs, io,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -52,7 +52,148 @@ fn find_link_dir(root: &Path) -> Option<PathBuf> {
     None
 }
 
+const CPU_LIBRARIES: [&str; 5] = [
+    "libnemo_speech_asr_c.so.1",
+    "libnemo_speech_asr.so",
+    "libggml.so.0.12.0",
+    "libggml-base.so.0.12.0",
+    "libggml-cpu.so.0.12.0",
+];
+const CUDA_LIBRARIES: [&str; 6] = [
+    "libnemo_speech_asr_c.so.1",
+    "libnemo_speech_asr.so",
+    "libggml.so.0.12.0",
+    "libggml-base.so.0.12.0",
+    "libggml-cpu.so.0.12.0",
+    "libggml-cuda.so.0.12.0",
+];
+
+fn cuda_parts(bundle: &Path) -> Vec<PathBuf> {
+    let command = "bash scripts/build_rust_prebuilt_cuda_linux_x86_64.sh";
+    let prefix = "libggml-cuda.so.0.12.0.part";
+    let mut parts = fs::read_dir(bundle)
+        .expect("read CUDA bundle")
+        .map(|entry| entry.expect("CUDA bundle entry").path())
+        .filter(|path| {
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with(prefix))
+        })
+        .collect::<Vec<_>>();
+    parts.sort();
+    assert!(
+        !parts.is_empty(),
+        "missing prebuilt CUDA library parts; run `{command}` from the repository root"
+    );
+    for (index, path) in parts.iter().enumerate() {
+        assert_eq!(
+            path.file_name().unwrap().to_string_lossy(),
+            format!("{prefix}{index:02}"),
+            "CUDA library parts must be consecutively numbered"
+        );
+    }
+    parts
+}
+
+fn link_prebuilt(bundle_name: &str, libraries: &[&str], cuda: bool) {
+    assert_eq!(
+        env::var("TARGET").expect("Cargo TARGET"),
+        "x86_64-unknown-linux-gnu",
+        "prebuilt ASR libraries currently support only Linux x86_64 GNU"
+    );
+    let bundle = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap())
+        .join("prebuilt")
+        .join(bundle_name)
+        .join("lib");
+    let command = if cuda {
+        "bash scripts/build_rust_prebuilt_cuda_linux_x86_64.sh"
+    } else {
+        "bash scripts/build_rust_prebuilt_linux_x86_64.sh"
+    };
+    assert!(
+        bundle.is_dir(),
+        "prebuilt bundle is missing: {}; run `{command}` from the repository root",
+        bundle.display()
+    );
+    println!("cargo:rerun-if-changed={}", bundle.display());
+    for name in libraries {
+        if cuda && *name == "libggml-cuda.so.0.12.0" {
+            for part in cuda_parts(&bundle) {
+                println!("cargo:rerun-if-changed={}", part.display());
+            }
+        } else {
+            assert!(
+                bundle.join(name).is_file(),
+                "missing prebuilt library: {name}; run `{command}` from the repository root"
+            );
+            println!("cargo:rerun-if-changed={}", bundle.join(name).display());
+        }
+    }
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("prebuilt-lib");
+    if out.exists() {
+        fs::remove_dir_all(&out).expect("remove old prebuilt library directory");
+    }
+    fs::create_dir_all(&out).expect("create prebuilt library directory");
+    for name in libraries {
+        if cuda && *name == "libggml-cuda.so.0.12.0" {
+            let mut target = fs::File::create(out.join(name)).expect("create CUDA library");
+            for part in cuda_parts(&bundle) {
+                io::copy(
+                    &mut fs::File::open(part).expect("open CUDA part"),
+                    &mut target,
+                )
+                .expect("assemble CUDA library");
+            }
+        } else {
+            fs::copy(bundle.join(name), out.join(name)).expect("copy prebuilt library");
+        }
+    }
+    let mut aliases = vec![
+        ("libnemo_speech_asr_c.so", "libnemo_speech_asr_c.so.1"),
+        ("libggml.so", "libggml.so.0.12.0"),
+        ("libggml.so.0", "libggml.so.0.12.0"),
+        ("libggml-base.so", "libggml-base.so.0.12.0"),
+        ("libggml-base.so.0", "libggml-base.so.0.12.0"),
+        ("libggml-cpu.so", "libggml-cpu.so.0.12.0"),
+        ("libggml-cpu.so.0", "libggml-cpu.so.0.12.0"),
+    ];
+    if cuda {
+        aliases.extend([
+            ("libggml-cuda.so", "libggml-cuda.so.0.12.0"),
+            ("libggml-cuda.so.0", "libggml-cuda.so.0.12.0"),
+        ]);
+    }
+    for (link, target) in aliases {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, out.join(link)).expect("link prebuilt library alias");
+        #[cfg(not(unix))]
+        fs::copy(out.join(target), out.join(link)).expect("copy prebuilt library alias");
+    }
+    println!("cargo:rustc-link-search=native={}", out.display());
+    println!("cargo:rustc-link-lib=dylib=nemo_speech_asr_c");
+    println!("cargo:runtime_dir={}", out.display());
+}
+
 fn main() {
+    let cpu_prebuilt = env::var_os("CARGO_FEATURE_PREBUILT").is_some();
+    let cuda_prebuilt = env::var_os("CARGO_FEATURE_PREBUILT_CUDA").is_some();
+    assert!(
+        !(cpu_prebuilt && cuda_prebuilt),
+        "CPU and CUDA prebuilt crates cannot be used in the same Cargo dependency graph"
+    );
+    if cpu_prebuilt || cuda_prebuilt {
+        for feature in ["CUDA", "METAL", "VULKAN"] {
+            assert!(
+                env::var_os(format!("CARGO_FEATURE_{feature}")).is_none(),
+                "source-built backend features cannot be combined with a prebuilt bundle"
+            );
+        }
+        if cuda_prebuilt {
+            link_prebuilt("x86_64-unknown-linux-gnu-cuda13", &CUDA_LIBRARIES, true);
+        } else {
+            link_prebuilt("x86_64-unknown-linux-gnu", &CPU_LIBRARIES, false);
+        }
+        return;
+    }
     println!("cargo:rerun-if-env-changed=NEMO_SPEECH_DIR");
     println!("cargo:rerun-if-env-changed=NEMO_SPEECH_SENTENCEPIECE_PREFIX");
     println!("cargo:rerun-if-env-changed=CMAKE_GENERATOR");

@@ -6,12 +6,15 @@ publish = false
 license = "Apache-2.0"
 description = "Safe Rust ASR bindings for NeMo-Speech.cpp"
 build = "build.rs"
+links = "nemo_speech_rust"
 
 [features]
 default = []
 cuda = ["nemo-speech-sys/cuda"]
 metal = ["nemo-speech-sys/metal"]
 vulkan = ["nemo-speech-sys/vulkan"]
+prebuilt = ["nemo-speech-sys/prebuilt"]
+prebuilt-cuda = ["nemo-speech-sys/prebuilt-cuda"]
 
 [dependencies]
 nemo-speech-sys = { path = "../sys", version = "0.1.0", default-features = false }

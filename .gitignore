@@ -8,3 +8,6 @@ __pycache__/
 core.*
 client_logs/
 .venv/
+
+# Generated native bundles for the opt-in Rust prebuilt crates.
+/bindings/rust/sys/prebuilt/
