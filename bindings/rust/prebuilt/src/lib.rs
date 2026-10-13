@@ -27,5 +27,12 @@ pub fn copy_shared_libraries(directory: impl AsRef<Path>) -> io::Result<()> {
     ] {
         fs::copy(source.join(source_name), directory.join(name))?;
     }
+    for entry in fs::read_dir(&source)? {
+        let path = entry?.path();
+        let name = path.file_name().unwrap().to_string_lossy();
+        if name.starts_with("libfst") || name.starts_with("libsparrowhawk") {
+            fs::copy(&path, directory.join(path.file_name().unwrap()))?;
+        }
+    }
     Ok(())
 }

@@ -38,7 +38,9 @@ if(NEMO_SPEECH_WITH_NORM)
     target_compile_definitions(
         nemo_speech_text_normalization PUBLIC NEMO_SPEECH_WITH_NORM=1)
 
-    set(_NEMO_SPEECH_ITN_PREFIX "${NEMO_SPEECH_DEPENDENCY_PREFIX}/itn")
+    set(NEMO_SPEECH_ITN_PREFIX "${NEMO_SPEECH_DEPENDENCY_PREFIX}/itn" CACHE PATH
+        "Prefix containing the pinned Sparrowhawk/OpenFST runtime")
+    set(_NEMO_SPEECH_ITN_PREFIX "${NEMO_SPEECH_ITN_PREFIX}")
     find_library(SPARROWHAWK_LIB sparrowhawk HINTS "${_NEMO_SPEECH_ITN_PREFIX}/lib" REQUIRED)
     find_library(FSTFAR_LIB fstfar HINTS "${_NEMO_SPEECH_ITN_PREFIX}/lib" REQUIRED)
     find_library(FST_LIB fst HINTS "${_NEMO_SPEECH_ITN_PREFIX}/lib" REQUIRED)
@@ -56,6 +58,14 @@ if(NEMO_SPEECH_WITH_NORM)
     if(ITN_PROTOBUF_LIB)
         set(ITN_PROTOBUF_LIBS ${ITN_PROTOBUF_LIB})
     else()
+        # Cargo's cached native build can be reused outside the container where it
+        # was configured. Discard a header path that no longer exists before the
+        # finder tries to parse its version, so missing development headers produce
+        # a normal dependency error rather than ERROR.ERROR.ERROR and math errors.
+        if(Protobuf_INCLUDE_DIR AND NOT EXISTS "${Protobuf_INCLUDE_DIR}/google/protobuf/stubs/common.h")
+            unset(Protobuf_INCLUDE_DIR CACHE)
+            unset(Protobuf_INCLUDE_DIR)
+        endif()
         find_package(Protobuf REQUIRED)
         find_library(ITN_PROTOBUF_LIB
             NAMES libprotobuf.so.25.3.0 libprotobuf.so.25
@@ -114,6 +124,9 @@ if(NEMO_SPEECH_WITH_NORM)
         "${_NEMO_SPEECH_ITN_PREFIX}/lib/libsparrowhawk.*${CMAKE_SHARED_LIBRARY_SUFFIX}"
         "${_NEMO_SPEECH_ITN_PREFIX}/lib/libfst.*${CMAKE_SHARED_LIBRARY_SUFFIX}"
         "${_NEMO_SPEECH_ITN_PREFIX}/lib/libfstfar.*${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    foreach(_norm_lib IN LISTS _NEMO_SPEECH_NORM_RUNTIME_LIBS)
+        file(COPY "${_norm_lib}" DESTINATION "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}")
+    endforeach()
     install(FILES ${_NEMO_SPEECH_NORM_RUNTIME_LIBS}
         DESTINATION ${CMAKE_INSTALL_LIBDIR})
     set(_NEMO_SPEECH_ITN_LICENSE_DIR

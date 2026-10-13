@@ -188,7 +188,7 @@ Linux ITN/TN builds additionally require Autotools, Protobuf headers and
 
 ```bash
 sudo apt-get install -y autoconf automake bison libtool gcc-12 g++-12 \
-  libprotobuf-dev protobuf-compiler libre2-dev
+  libprotobuf-dev protobuf-compiler libre2-dev patchelf
 ```
 
 Build the pinned OpenFST and Sparrowhawk dependencies into the project-local

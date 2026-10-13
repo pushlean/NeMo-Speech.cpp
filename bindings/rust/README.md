@@ -56,7 +56,7 @@ SentencePiece sources; an existing installation can be selected with
 
 ```sh
 git submodule update --init ggml
-bash scripts/build_rust_prebuilt_linux_x86_64.sh
+NEMO_SPEECH_WITH_NORM=ON bash scripts/build_rust_prebuilt_linux_x86_64.sh
 cargo build --manifest-path bindings/rust/prebuilt/Cargo.toml
 ```
 
@@ -188,6 +188,28 @@ runtime loader when running the executable. On Linux, for example, set
 `LD_LIBRARY_PATH=/opt/nemo-speech/lib`; on macOS use `DYLD_LIBRARY_PATH`, and
 on Windows add the installation's `bin` directory to `PATH`. Package the native
 libraries with applications that distribute a Rust executable.
+
+## Linux inverse text normalization
+
+The safe crate's `norm` feature enables `NEMO_SPEECH_WITH_NORM` for source builds.
+It builds the pinned Sparrowhawk/OpenFST dependencies using GCC 12 on first use;
+install the prerequisites in `docs/build.md`, including `patchelf`, first.
+`NEMO_SPEECH_ITN_PREFIX` can point to an already-built dependency prefix.
+When using `NEMO_SPEECH_DIR`, that installed runtime must already have been
+built with normalization enabled.
+
+The Linux CPU and CUDA prebuilt bundles include normalization and its
+Sparrowhawk/OpenFST libraries. They require system Protobuf and RE2 runtimes
+(`libprotobuf32t64` and `libre2-10` on Ubuntu 24.04); applications must install
+these dependencies or declare them in their package metadata. The build script builds the pinned
+stack automatically when generating the CPU bundle with
+`NEMO_SPEECH_WITH_NORM=ON` (and during CUDA bundle generation). The packaging
+scripts require `patchelf` and reject builds missing the normalization libraries.
+
+Set `RecognizerConfig.postproc.itn_model_dir` to a grammar root and leave
+`RecognitionOptions.verbatim_transcripts` false. English grammars should be
+placed in an `en` child directory to avoid applying them to other languages.
+ITN runs on final results and adjusts word timing spans for merged words.
 
 ## Example
 

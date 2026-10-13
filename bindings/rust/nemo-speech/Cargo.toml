@@ -10,6 +10,7 @@ links = "nemo_speech_rust"
 
 [features]
 default = []
+norm = ["nemo-speech-sys/norm"]
 cuda = ["nemo-speech-sys/cuda"]
 metal = ["nemo-speech-sys/metal"]
 vulkan = ["nemo-speech-sys/vulkan"]

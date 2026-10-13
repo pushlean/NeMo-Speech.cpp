@@ -22,6 +22,8 @@ inline constexpr ItnCase kEnglishItnCases[] = {
     {"measure", "two kilograms", "2 kg"},
     {"telephone", "four one three two three seven six nine seven two", "413-237-6972"},
     {"identity", "words already normalized", "words already normalized"},
+    {"identity/written-money", "The total is $3.", "The total is $3."},
+    {"identity/written-year", "The year is 2024.", "The year is 2024."},
     {"identity/empty", "", ""},
     {"whitespace", "words  ", "words  "},
 };

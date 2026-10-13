@@ -161,6 +161,12 @@ cp -f src/include/sparrowhawk/serialization_spec.pb.h "$PREFIX/include/sparrowha
 for f in "$PREFIX"/lib/lib{fst,fstfar,sparrowhawk}.so.*; do
     [ -f "$f" ] && [ ! -L "$f" ] && strip --strip-unneeded "$f"
 done
+# Installed applications resolve the WFST stack beside their other libraries.
+for f in "$PREFIX"/lib/lib{fst,fstfar,sparrowhawk}.so.*; do
+    if [ -f "$f" ] && [ ! -L "$f" ]; then
+        patchelf --set-rpath '$ORIGIN' "$f"
+    fi
+done
 
 install_license "$WORK/openfst/COPYING" openfst
 install_license "$WORK/sparrowhawk/LICENSE" sparrowhawk

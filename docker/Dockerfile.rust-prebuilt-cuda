@@ -2,4 +2,5 @@
 # CUDA 13.0.0 toolchain pinned to the same image digest used by GPU CI.
 FROM nvcr.io/nvidia/cuda@sha256:1e8ac7a54c184a1af8ef2167f28fa98281892a835c981ebcddb1fad04bdd452d
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends cmake git \
+    autoconf automake bison libtool gcc-12 g++-12 libprotobuf-dev protobuf-compiler libre2-dev patchelf python3 \
     && rm -rf /var/lib/apt/lists/*

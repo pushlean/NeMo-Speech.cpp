@@ -115,6 +115,9 @@ fn link_prebuilt(bundle_name: &str, libraries: &[&str], cuda: bool) {
         bundle.display()
     );
     println!("cargo:rerun-if-changed={}", bundle.display());
+    if env::var_os("CARGO_FEATURE_NORM").is_some() {
+        assert!(bundle.join("libsparrowhawk.so.0").is_file(), "prebuilt bundle has no normalization runtime; regenerate it with NEMO_SPEECH_WITH_NORM=ON");
+    }
     for name in libraries {
         if cuda && *name == "libggml-cuda.so.0.12.0" {
             for part in cuda_parts(&bundle) {
@@ -168,6 +171,16 @@ fn link_prebuilt(bundle_name: &str, libraries: &[&str], cuda: bool) {
         #[cfg(not(unix))]
         fs::copy(out.join(target), out.join(link)).expect("copy prebuilt library alias");
     }
+    // Normalization-enabled bundles carry the complete project-built WFST stack.
+    for entry in fs::read_dir(&bundle).expect("read normalization bundle") {
+        let path = entry.expect("normalization bundle entry").path();
+        let name = path.file_name().unwrap().to_string_lossy();
+        if name.starts_with("libfst") || name.starts_with("libsparrowhawk") {
+            println!("cargo:rerun-if-changed={}", path.display());
+            fs::copy(&path, out.join(path.file_name().unwrap()))
+                .expect("copy normalization library");
+        }
+    }
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=dylib=nemo_speech_asr_c");
     println!("cargo:runtime_dir={}", out.display());
@@ -196,6 +209,7 @@ fn main() {
     }
     println!("cargo:rerun-if-env-changed=NEMO_SPEECH_DIR");
     println!("cargo:rerun-if-env-changed=NEMO_SPEECH_SENTENCEPIECE_PREFIX");
+    println!("cargo:rerun-if-env-changed=NEMO_SPEECH_ITN_PREFIX");
     println!("cargo:rerun-if-env-changed=CMAKE_GENERATOR");
     let backend = ["cuda", "metal", "vulkan"]
         .into_iter()
@@ -216,6 +230,10 @@ fn main() {
     println!(
         "cargo:rerun-if-changed={}",
         root.join("scripts/build_sentencepiece_static.sh").display()
+    );
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("scripts/build_itn_deps.sh").display()
     );
     for path in [
         "CMakeLists.txt",
@@ -336,6 +354,40 @@ fn main() {
             sentencepiece_prefix.display()
         );
         let mut configure = Command::new("cmake");
+        let norm = env::var_os("CARGO_FEATURE_NORM").is_some();
+        if norm {
+            assert_eq!(
+                env::var("CARGO_CFG_TARGET_OS").as_deref(),
+                Ok("linux"),
+                "the Rust normalization feature currently supports Linux only"
+            );
+            let prefix = if let Some(prefix) = env::var_os("NEMO_SPEECH_ITN_PREFIX") {
+                PathBuf::from(prefix)
+            } else {
+                let target_root = out.ancestors().nth(4).expect("Cargo OUT_DIR layout");
+                let deps = target_root
+                    .join("nemo-speech-deps")
+                    .join(env::var("TARGET").unwrap());
+                let prefix = deps.join("itn");
+                if !prefix.join("include/sparrowhawk/normalizer.h").is_file() {
+                    run(Command::new("bash")
+                        .arg(root.join("scripts/build_itn_deps.sh"))
+                        .arg(deps.join("itn-build"))
+                        .env("PREFIX", &prefix)
+                        .env("CC", "gcc-12")
+                        .env("CXX", "g++-12"));
+                }
+                prefix
+            };
+            configure.arg(format!("-DNEMO_SPEECH_ITN_PREFIX={}", prefix.display()));
+            // A changed prefix must not reuse CMake's library/header discoveries
+            // from the previous Cargo build in this native-build directory.
+            configure
+                .arg("-USPARROWHAWK_*")
+                .arg("-UOPENFST_*")
+                .arg("-UFST_LIB")
+                .arg("-UFSTFAR_LIB");
+        }
         configure
             .arg("-S")
             .arg(&source)
@@ -349,6 +401,10 @@ fn main() {
             .arg("-DNEMO_SPEECH_BUILD_TESTS=OFF")
             .arg("-DNEMO_SPEECH_BUILD_EXAMPLES=OFF")
             .arg("-DGGML_CCACHE=OFF")
+            .arg(format!(
+                "-DNEMO_SPEECH_WITH_NORM={}",
+                if norm { "ON" } else { "OFF" }
+            ))
             .arg(format!(
                 "-DSENTENCEPIECE_INCLUDE_DIR={}",
                 sentencepiece_prefix.join("include").display()

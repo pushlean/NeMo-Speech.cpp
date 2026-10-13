@@ -35,8 +35,14 @@ for patch in "$SOURCE"/ggml-patches/*.patch; do
 done
 
 docker build -q -t "$IMAGE" -f "$ROOT/docker/Dockerfile.rust-prebuilt-cuda" "$ROOT/docker" >/dev/null
+docker run --rm --user "$(id -u):$(id -g)" -v "$ROOT:/repo" -w /repo \
+    -e CC=gcc-12 -e CXX=g++-12 --entrypoint bash "$IMAGE" -lc '
+        if [ ! -f .deps/itn/include/sparrowhawk/normalizer.h ]; then
+            scripts/build_itn_deps.sh
+        fi
+    '
 docker run --rm --user "$(id -u):$(id -g)" \
-    -v "$WORK:/work" -v "$SP:/sentencepiece:ro" -w /work \
+    -v "$WORK:/work" -v "$SP:/sentencepiece:ro" -v "$ROOT/.deps/itn:/itn:ro" -w /work \
     --entrypoint bash "$IMAGE" -lc '
         cmake -S /work/source -B /work/build \
           -DCMAKE_BUILD_TYPE=Release \
@@ -44,6 +50,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
           -DNEMO_SPEECH_BUILD_TTS=OFF -DNEMO_SPEECH_BUILD_NMT=OFF \
           -DNEMO_SPEECH_BUILD_CLI=OFF -DNEMO_SPEECH_BUILD_TESTS=OFF \
           -DNEMO_SPEECH_BUILD_EXAMPLES=OFF \
+          -DNEMO_SPEECH_WITH_NORM=ON -DNEMO_SPEECH_ITN_PREFIX=/itn \
           -DNEMO_SPEECH_GGML_PATCHED=ON -DGGML_CUDA=ON \
           -DGGML_CUDA_NCCL=OFF -DGGML_STATIC=OFF \
           -DCMAKE_CUDA_RUNTIME_LIBRARY=Shared \
@@ -63,6 +70,9 @@ docker run --rm --user "$(id -u):$(id -g)" \
             fi
         done
     '
-python3 "$ROOT/scripts/package_rust_prebuilt_cuda_linux_x86_64.py" "$BUILD/bin" "$SP"
+docker run --rm --user "$(id -u):$(id -g)" -v "$ROOT:/repo" -w /repo \
+    --entrypoint python3 "$IMAGE" scripts/package_rust_prebuilt_cuda_linux_x86_64.py \
+    target/rust-cuda13-prebuilt/build/bin \
+    target/nemo-speech-deps/x86_64-unknown-linux-gnu/sentencepiece
 
 (cd "$ROOT/bindings/rust/sys/prebuilt/x86_64-unknown-linux-gnu-cuda13" && sha256sum -c SHA256SUMS)

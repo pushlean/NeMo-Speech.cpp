@@ -7,6 +7,7 @@ import hashlib
 from pathlib import Path
 import shutil
 import subprocess
+from package_rust_norm import package_norm
 
 LIBRARIES = (
     "libnemo_speech_asr_c.so.1",
@@ -22,6 +23,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("native_bin", type=Path, help="CMake output bin/ directory")
     parser.add_argument("sentencepiece_prefix", type=Path, help="prefix used for the native build")
+    parser.add_argument("--itn-prefix", type=Path, help="pinned normalization dependency prefix")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parent.parent
     dest = repo / "bindings/rust/sys/prebuilt/x86_64-unknown-linux-gnu-cuda13"
@@ -70,6 +72,7 @@ def main():
         if not src.is_file():
             parser.error(f"missing license: {src}")
         shutil.copyfile(src, license_dir / name)
+    package_norm(args.native_bin, args.itn_prefix or repo / ".deps/itn", lib_dir, license_dir)
     with (dest / "SHA256SUMS").open("w") as manifest:
         for path in sorted((*lib_dir.iterdir(), *license_dir.iterdir())):
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
