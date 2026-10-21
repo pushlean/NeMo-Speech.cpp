@@ -22,6 +22,11 @@ if ! git -C "$SOURCE" cat-file -e "${COMMIT}^{commit}" 2>/dev/null; then
 fi
 git -C "$SOURCE" checkout --quiet "$COMMIT"
 
+# Newer standard libraries no longer provide fixed-width integers indirectly.
+if ! grep -q '^#include <cstdint>' "$SOURCE/src/sentencepiece_processor.h"; then
+    sed -i '/^#include <string>/i #include <cstdint>' "$SOURCE/src/sentencepiece_processor.h"
+fi
+
 if [ -n "${CMAKE_GENERATOR:-}" ]; then
     GENERATOR="$CMAKE_GENERATOR"
 elif command -v ninja >/dev/null 2>&1; then
@@ -37,6 +42,7 @@ if [ -f "$BUILD/CMakeCache.txt" ]; then
 fi
 
 cmake -G "$GENERATOR" -S "$SOURCE" -B "$BUILD" \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DCMAKE_BUILD_TYPE=Release \
     -DSPM_BUILD_TEST=OFF \
     -DSPM_ENABLE_SHARED=OFF \

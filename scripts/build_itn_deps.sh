@@ -113,6 +113,8 @@ perl -pi -e 's/\bFLAGS_v\b/FST_FLAGS_v/g' src/include/fst/label-reachable.h
 # VectorHashBiTable's copy constructor reads a nonexistent member (fixed
 # upstream); Clang 20+ rejects it without instantiation.
 perl -pi -e 's/selector_\(table\.s_\)/selector_(table.selector_)/' src/include/fst/bi-table.h
+# Correct template bodies diagnosed eagerly by GCC 15 and newer.
+perl -pi -e 's/([io]symbols_) = (impl\.[io]symbols_ \? impl\.[io]symbols_->Copy\(\) : nullptr);/$1.reset($2);/' src/include/fst/fst.h
 # FAR + PDT cover Sparrowhawk's runtime grammar formats. Disable command-line
 # tools/script wrappers: the runtime calls the typed C++ OpenFST API directly.
 stamp_autotools
@@ -135,6 +137,8 @@ fi
 
 # -------------------------------------------------------------- Sparrowhawk
 cd "$WORK/sparrowhawk"
+# RE2 now exposes std::string_view; data()/size() also work with older StringPiece.
+perl -pi -e 's/matched_pieces\[([^]]+)\]\.as_string\(\)/std::string(matched_pieces[$1].data(), matched_pieces[$1].size())/g' src/lib/regexp.cc
 # (1) Autoconf tarball pins -std=c++11; OpenFST 1.8 headers need C++17.
 perl -pi -e 's/-std=c\+\+11/-std=c++17/g' configure
 [ -f configure.ac ] && perl -pi -e 's/-std=c\+\+11/-std=c++17/g' configure.ac || true
