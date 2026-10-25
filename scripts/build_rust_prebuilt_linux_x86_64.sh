@@ -2,6 +2,10 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 # Generate the ignored Rust CPU bundle without modifying the source checkout.
+# Required Debian/Ubuntu packages: build-essential cmake git python3 binutils coreutils
+# Install with: sudo apt install build-essential cmake git python3 binutils coreutils
+# Default normalization build also requires:
+# sudo apt install autoconf automake bison libtool gcc-12 g++-12 libprotobuf-dev protobuf-compiler libre2-dev patchelf
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,7 +14,7 @@ SOURCE="$WORK/source"
 BUILD="$WORK/build"
 SP="${NEMO_SPEECH_SENTENCEPIECE_PREFIX:-$ROOT/target/nemo-speech-deps/x86_64-unknown-linux-gnu/sentencepiece}"
 ITN="${NEMO_SPEECH_ITN_PREFIX:-$ROOT/.deps/itn}"
-NORM="${NEMO_SPEECH_WITH_NORM:-OFF}"
+NORM="${NEMO_SPEECH_WITH_NORM:-ON}"
 JOBS="${JOBS:-4}"
 
 if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
@@ -21,15 +25,22 @@ case "$NORM" in
     ON|OFF) ;;
     *) echo "NEMO_SPEECH_WITH_NORM must be ON or OFF." >&2; exit 1 ;;
 esac
-for tool in cmake git python3 readelf sha256sum; do
-    command -v "$tool" >/dev/null || { echo "Required tool is missing: $tool" >&2; exit 1; }
+missing_tools=()
+for tool in cmake cc c++ make git python3 readelf sha256sum; do
+    command -v "$tool" >/dev/null || missing_tools+=("$tool")
 done
+if [ "${#missing_tools[@]}" -gt 0 ]; then
+    echo "Required tools are missing: ${missing_tools[*]}" >&2
+    echo "On Debian/Ubuntu, install the required packages:" >&2
+    echo "  sudo apt install build-essential cmake git python3 binutils coreutils" >&2
+    exit 1
+fi
 if [ ! -f "$ROOT/ggml/CMakeLists.txt" ]; then
     echo "ggml submodule is missing; run git submodule update --init ggml" >&2
     exit 1
 fi
 if [ "$NORM" = ON ]; then
-    # Normalization packaging is supplied by the optional normalization work.
+    # Ensure the packager supports the normalization dependencies.
     if ! python3 "$ROOT/scripts/package_rust_prebuilt_linux_x86_64.py" --help | grep -q -- '--itn-prefix'; then
         echo "This checkout's packager does not support normalization bundles." >&2
         exit 1

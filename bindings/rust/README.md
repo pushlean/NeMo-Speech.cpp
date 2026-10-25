@@ -53,10 +53,13 @@ Generate the CPU bundle with CMake 3.26+, a C++17 compiler, Git, Bash,
 Python 3, binutils (`readelf`), and `sha256sum`. The first build fetches pinned
 SentencePiece sources; an existing installation can be selected with
 `NEMO_SPEECH_SENTENCEPIECE_PREFIX`.
+Normalization is enabled by default and requires the additional build
+prerequisites listed in `docs/build.md`. Set `NEMO_SPEECH_WITH_NORM=OFF` to
+generate a CPU bundle without normalization.
 
 ```sh
 git submodule update --init ggml
-NEMO_SPEECH_WITH_NORM=ON bash scripts/build_rust_prebuilt_linux_x86_64.sh
+bash scripts/build_rust_prebuilt_linux_x86_64.sh
 cargo build --manifest-path bindings/rust/prebuilt/Cargo.toml
 ```
 
@@ -202,9 +205,9 @@ The Linux CPU and CUDA prebuilt bundles include normalization and its
 Sparrowhawk/OpenFST libraries. They require system Protobuf and RE2 runtimes
 (`libprotobuf32t64` and `libre2-10` on Ubuntu 24.04); applications must install
 these dependencies or declare them in their package metadata. The build script builds the pinned
-stack automatically when generating the CPU bundle with
-`NEMO_SPEECH_WITH_NORM=ON` (and during CUDA bundle generation). The packaging
-scripts require `patchelf` and reject builds missing the normalization libraries.
+stack automatically when generating the CPU bundle by default (and during CUDA
+bundle generation). Packaging normalization requires `patchelf` and rejects
+builds missing the normalization libraries.
 
 Set `RecognizerConfig.postproc.itn_model_dir` to a grammar root and leave
 `RecognitionOptions.verbatim_transcripts` false. English grammars should be
@@ -227,3 +230,25 @@ native rate.
 On Linux, `bash bindings/rust/test-mock.sh` runs the model-free ownership,
 streaming, and error tests against a small C ABI fixture. A real source build
 requires the initialized ggml submodule and the native prerequisites above.
+
+
+## Interim word timestamps
+
+Enable all three options to receive provisional words while streaming:
+
+```rust
+let options = nemo_speech::RecognitionOptions {
+    interim_results: true,
+    enable_word_time_offsets: true,
+    interim_words: true,
+    ..Default::default()
+};
+let mut stream = recognizer.stream(&options)?;
+```
+
+After pushing audio, call `stream.poll()?` and read
+`result.alternatives[0].words`. Each word exposes `start_time_ms` and
+`end_time_ms`. Interim words and timings can change; `result.is_final`
+indicates an utterance final. The option defaults to false.
+Rebuild the native library (and regenerate any prebuilt bundle) together with
+the updated Rust bindings.
