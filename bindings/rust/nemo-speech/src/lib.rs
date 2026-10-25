@@ -405,6 +405,10 @@ pub struct RecognitionOptions {
     pub max_alternatives: i32,
     pub enable_speaker_diarization: bool,
     pub max_speaker_count: i32,
+    /// Include provisional words in interim streaming results.
+    /// Requires `interim_results` and `enable_word_time_offsets` (or speaker
+    /// diarization). Words and timings may change until the final result.
+    pub interim_words: bool,
 }
 impl Default for RecognitionOptions {
     fn default() -> Self {
@@ -422,6 +426,7 @@ impl Default for RecognitionOptions {
             max_alternatives: v.max_alternatives,
             enable_speaker_diarization: v.enable_speaker_diarization,
             max_speaker_count: v.max_speaker_count,
+            interim_words: v.interim_words,
         }
     }
 }
@@ -475,6 +480,7 @@ fn with_options<T>(
         max_alternatives: options.max_alternatives,
         enable_speaker_diarization: options.enable_speaker_diarization,
         max_speaker_count: options.max_speaker_count,
+        interim_words: options.interim_words,
     };
     f(&native)
 }

@@ -45,3 +45,29 @@ fn native_error_is_copied() {
     assert_eq!(error.status, 3);
     assert_eq!(error.message, "mock error");
 }
+
+#[test]
+fn interim_words_are_forwarded_and_copied() {
+    if std::env::var_os("NEMO_SPEECH_TEST_MOCK").is_none() {
+        return;
+    }
+    assert!(!RecognitionOptions::default().interim_words);
+    let recognizer = Recognizer::new(&RecognizerConfig::new("mock.gguf")).unwrap();
+    let options = RecognitionOptions {
+        interim_results: true,
+        enable_word_time_offsets: true,
+        interim_words: true,
+        ..Default::default()
+    };
+    let mut stream = recognizer.stream(&options).unwrap();
+    stream.push(&[0.0; 160], 16000).unwrap();
+    let result = stream.poll().unwrap().unwrap();
+    assert!(!result.is_final);
+    let word = &result.alternatives[0].words[0];
+    assert_eq!(word.start_time_ms, 10);
+    assert_eq!(word.end_time_ms, 120);
+    stream.finish().unwrap();
+    assert!(stream.poll().unwrap().unwrap().is_final);
+    // The copied interim words remain valid after subsequent polls.
+    assert_eq!(result.alternatives[0].words[0].start_time_ms, 10);
+}

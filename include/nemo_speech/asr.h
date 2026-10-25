@@ -219,6 +219,10 @@ typedef struct nemo_speech_asr_recognition_options {
     // loaded Sortformer model (four speakers for V2, eight for supported V3).
     bool enable_speaker_diarization;
     int32_t max_speaker_count;
+    // Include provisional words in interim streaming results. Also requires
+    // interim_results and enable_word_time_offsets (or speaker diarization).
+    // Words and their timings may change until the utterance is final.
+    bool interim_words;
 } nemo_speech_asr_recognition_options;
 
 // Zero-initialized structs with `size` set to the current sizeof, holding the

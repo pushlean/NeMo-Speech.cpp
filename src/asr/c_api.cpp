@@ -374,6 +374,8 @@ nemo_speech_asr_streaming_recognize(
     return guard([&] {
         auto h = std::make_unique<nemo_speech_asr_stream>();
         h->impl = recognizer->impl->streaming_recognize(to_options(options), lang_of(options));
+        if (HAS_FIELD(options, nemo_speech_asr_recognition_options, interim_words))
+            h->impl->set_interim_words(options->interim_words);
         *out = h.release();
         return NEMO_SPEECH_ASR_OK;
     });

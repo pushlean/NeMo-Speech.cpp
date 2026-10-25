@@ -5,7 +5,7 @@
 #include <string.h>
 
 struct nemo_speech_asr_recognizer { int marker; };
-struct nemo_speech_asr_stream { int finished; int emitted; int rate; };
+struct nemo_speech_asr_stream { int finished; int emitted; int rate; int interim_words; int interim_emitted; };
 struct nemo_speech_asr_result { int final; };
 static const char* error = "mock error";
 
@@ -31,8 +31,9 @@ nemo_speech_asr_status nemo_speech_asr_recognize_f32(nemo_speech_asr_recognizer*
     return *out ? NEMO_SPEECH_ASR_OK : NEMO_SPEECH_ASR_ERROR_OUT_OF_MEMORY;
 }
 nemo_speech_asr_status nemo_speech_asr_streaming_recognize(nemo_speech_asr_recognizer* r, const nemo_speech_asr_recognition_options* o, nemo_speech_asr_stream** out) {
-    if (!r || !o || !out) return NEMO_SPEECH_ASR_ERROR_INVALID_ARGUMENT;
+    if (!r || !o || o->size != sizeof(*o) || !out) return NEMO_SPEECH_ASR_ERROR_INVALID_ARGUMENT;
     *out = calloc(1, sizeof(**out));
+    if (*out) (*out)->interim_words = o->interim_results && o->enable_word_time_offsets && o->interim_words;
     return *out ? NEMO_SPEECH_ASR_OK : NEMO_SPEECH_ASR_ERROR_OUT_OF_MEMORY;
 }
 nemo_speech_asr_status nemo_speech_asr_stream_push_f32(nemo_speech_asr_stream* s, const float* samples, size_t n, int32_t rate) {
@@ -45,6 +46,11 @@ nemo_speech_asr_status nemo_speech_asr_stream_finish(nemo_speech_asr_stream* s) 
 nemo_speech_asr_status nemo_speech_asr_stream_next(nemo_speech_asr_stream* s, nemo_speech_asr_result** out) {
     if (!s || !out) return NEMO_SPEECH_ASR_ERROR_INVALID_ARGUMENT;
     *out = NULL;
+    if (!s->finished && s->rate && s->interim_words && !s->interim_emitted) {
+        *out = calloc(1, sizeof(**out));
+        if (!*out) return NEMO_SPEECH_ASR_ERROR_OUT_OF_MEMORY;
+        s->interim_emitted = 1;
+    }
     if (s->finished && !s->emitted) { *out = calloc(1, sizeof(**out)); if (!*out) return NEMO_SPEECH_ASR_ERROR_OUT_OF_MEMORY; (*out)->final = 1; s->emitted = 1; }
     return NEMO_SPEECH_ASR_OK;
 }

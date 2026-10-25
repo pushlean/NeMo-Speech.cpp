@@ -139,6 +139,7 @@ pub struct nemo_speech_asr_recognition_options {
     pub max_alternatives: i32,
     pub enable_speaker_diarization: bool,
     pub max_speaker_count: i32,
+    pub interim_words: bool,
 }
 
 extern "C" {
