@@ -104,6 +104,15 @@ pub struct nemo_speech_asr_batching_config {
     pub state_arena_slots: i32,
 }
 #[repr(C)]
+pub struct nemo_speech_asr_salm_config {
+    pub size: usize,
+    pub encoder_path: *const c_char,
+    pub max_sequences: i32,
+    pub mtp_draft: i32,
+    pub n_cpu_moe: i32,
+    pub batched: i32,
+}
+#[repr(C)]
 pub struct nemo_speech_asr_recognizer_config {
     pub size: usize,
     pub backend: *const nemo_speech_asr_backend_config,
@@ -115,6 +124,7 @@ pub struct nemo_speech_asr_recognizer_config {
     pub postproc: *const nemo_speech_asr_postproc_config,
     pub diar: *const nemo_speech_asr_diar_config,
     pub batching: *const nemo_speech_asr_batching_config,
+    pub salm: *const nemo_speech_asr_salm_config,
 }
 #[repr(C)]
 pub struct nemo_speech_asr_speech_context {
@@ -252,7 +262,9 @@ mod layout_tests {
         assert_eq!(size_of::<nemo_speech_asr_postproc_config>(), 32);
         assert_eq!(size_of::<nemo_speech_asr_diar_config>(), 40);
         assert_eq!(size_of::<nemo_speech_asr_batching_config>(), 32);
-        assert_eq!(size_of::<nemo_speech_asr_recognizer_config>(), 80);
+        assert_eq!(size_of::<nemo_speech_asr_salm_config>(), 32);
+        assert_eq!(size_of::<nemo_speech_asr_recognizer_config>(), 88);
+        assert_eq!(offset_of!(nemo_speech_asr_recognizer_config, salm), 80);
         assert_eq!(size_of::<nemo_speech_asr_speech_context>(), 32);
         assert_eq!(size_of::<nemo_speech_asr_recognition_options>(), 72);
         assert_eq!(

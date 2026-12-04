@@ -38,7 +38,7 @@ fn main() {
 ```
 
 The app uses `nemo_speech_prebuilt::Recognizer` and the other types from the
-safe crate. Models are still separate. For distribution, include the five
+safe crate. Models are still separate. For distribution, include the
 shared libraries copied by `copy_shared_libraries` alongside the app binary
 (or copy them into a private directory and adjust the rpath). Include the
 license texts under `bindings/rust/sys/prebuilt/x86_64-unknown-linux-gnu/licenses`.
@@ -58,7 +58,7 @@ prerequisites listed in `docs/build.md`. Set `NEMO_SPEECH_WITH_NORM=OFF` to
 generate a CPU bundle without normalization.
 
 ```sh
-git submodule update --init ggml
+git submodule update --init llama.cpp
 bash scripts/build_rust_prebuilt_linux_x86_64.sh
 cargo build --manifest-path bindings/rust/prebuilt/Cargo.toml
 ```
@@ -91,7 +91,7 @@ nemo-speech-prebuilt-cuda = { path = "/path/to/NeMo-Speech.cpp/bindings/rust/pre
 nemo-speech-prebuilt-cuda = { path = "/path/to/NeMo-Speech.cpp/bindings/rust/prebuilt-cuda", default-features = false }
 ```
 
-Use this `build.rs` in a Linux app to place the six bundled shared libraries
+Use this `build.rs` in a Linux app to place the bundled shared libraries
 next to its binary:
 
 ```rust
@@ -126,7 +126,7 @@ Include the license texts in
 distributing an app.
 
 Regenerate the native bundle in an isolated source copy with the repository's
-pinned CUDA 13.0 container. Initialize the ggml submodule and have Docker
+pinned CUDA 13.0 container. Initialize the llama.cpp submodule and have Docker
 available first:
 
 ```sh
@@ -149,19 +149,17 @@ repository-pinned SentencePiece revision automatically; the
 first build needs network access to fetch its source. Cargo shares the pinned
 SentencePiece cache across build profiles under
 `target/nemo-speech-deps/<target>/`; `cargo clean` removes that cache.
-Initialize the ggml
-submodule first:
+Initialize the `llama.cpp` submodule first:
 
 ```sh
-git submodule update --init ggml
+git submodule update --init llama.cpp
 cargo build -p nemo-speech
 ```
 
 The default is CPU. Select one backend with `--features cuda`, `metal`, or
-`vulkan` (for example `cargo build -p nemo-speech --features cuda`). CUDA and
-Metal apply the repository's ggml patch series to Cargo's private copy. The
-source checkout and submodule are not modified. Native build output and the
-resulting shared libraries are under `target/`.
+`vulkan` (for example `cargo build -p nemo-speech --features cuda`). CUDA applies
+the repository's patch series to Cargo's private copy. Native build output and
+the resulting shared libraries are under `target/`.
 
 For an offline build with a prebuilt static SentencePiece installation, set
 `NEMO_SPEECH_SENTENCEPIECE_PREFIX` to a directory containing
@@ -229,7 +227,7 @@ native rate.
 
 On Linux, `bash bindings/rust/test-mock.sh` runs the model-free ownership,
 streaming, and error tests against a small C ABI fixture. A real source build
-requires the initialized ggml submodule and the native prerequisites above.
+requires the initialized llama.cpp submodule and the native prerequisites above.
 
 
 ## Interim word timestamps

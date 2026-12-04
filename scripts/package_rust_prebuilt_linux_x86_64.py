@@ -10,11 +10,11 @@ import subprocess
 from package_rust_norm import package_norm
 
 LIBRARIES = (
-    "libnemo_speech_asr_c.so.1",
+    "libnemo_speech_asr_c.so.2",
     "libnemo_speech_asr.so",
-    "libggml.so.0.12.0",
-    "libggml-base.so.0.12.0",
-    "libggml-cpu.so.0.12.0",
+    "libggml.so.0",
+    "libggml-base.so.0",
+    "libggml-cpu.so.0",
 )
 
 
@@ -44,9 +44,13 @@ def main():
         if needs_bundle and ("RUNPATH" not in dynamic or "$ORIGIN" not in dynamic):
             parser.error(f"library must resolve bundled dependencies using $ORIGIN: {src}")
         shutil.copyfile(src, lib_dir / name)
+    for old in lib_dir.glob("libggml*.so.0.*"):
+        if ".part" not in old.name:
+            old.unlink()
+    (lib_dir / "libnemo_speech_asr_c.so.1").unlink(missing_ok=True)
     notices = {
         repo / "LICENSE": "NeMo-Speech-LICENSE",
-        repo / "ggml/LICENSE": "ggml-LICENSE",
+        repo / "llama.cpp/LICENSE": "ggml-LICENSE",
     }
     sp_licenses = args.sentencepiece_prefix / "share/licenses/nemo-speech/third_party/sentencepiece"
     for name in ("LICENSE", "absl-LICENSE", "protobuf-lite-LICENSE", "darts-clone-LICENSE"):
@@ -59,7 +63,7 @@ def main():
         package_norm(args.native_bin, args.itn_prefix, lib_dir, license_dir)
     else:
         # A CPU-only rebuild may reuse a destination from a normalization build.
-        for stem in ("libfst", "libfstfar", "libsparrowhawk"):
+        for stem in ("libfst", "libfstfar", "libsparrowhawk", "libnemo_speech_text_normalization"):
             for old in lib_dir.glob(f"{stem}.so*"):
                 old.unlink()
         for name in ("openfst-COPYING", "sparrowhawk-LICENSE"):

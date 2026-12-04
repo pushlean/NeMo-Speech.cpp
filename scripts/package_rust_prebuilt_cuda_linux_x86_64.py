@@ -10,12 +10,12 @@ import subprocess
 from package_rust_norm import package_norm
 
 LIBRARIES = (
-    "libnemo_speech_asr_c.so.1",
+    "libnemo_speech_asr_c.so.2",
     "libnemo_speech_asr.so",
-    "libggml.so.0.12.0",
-    "libggml-base.so.0.12.0",
-    "libggml-cpu.so.0.12.0",
-    "libggml-cuda.so.0.12.0",
+    "libggml.so.0",
+    "libggml-base.so.0",
+    "libggml-cpu.so.0",
+    "libggml-cuda.so.0",
 )
 
 
@@ -44,14 +44,15 @@ def main():
         ))
         if needs_bundle and ("RUNPATH" not in dynamic or "$ORIGIN" not in dynamic):
             parser.error(f"library must resolve bundled dependencies using $ORIGIN: {src}")
-        if name == "libggml-cuda.so.0.12.0":
+        if name == "libggml-cuda.so.0":
             for dependency in ("libcudart.so.13", "libcublas.so.13", "libcuda.so.1"):
                 if f"Shared library: [{dependency}]" not in dynamic:
                     parser.error(f"CUDA backend does not dynamically link {dependency}: {src}")
-        if name == "libggml-cuda.so.0.12.0":
+        if name == "libggml-cuda.so.0":
             (lib_dir / name).unlink(missing_ok=True)
-            for old in lib_dir.glob(f"{name}.part*"):
-                old.unlink()
+            for pattern in (f"{name}.part*", f"{name}.*.part*"):
+                for old in lib_dir.glob(pattern):
+                    old.unlink()
             with src.open("rb") as source:
                 index = 0
                 while chunk := source.read(64 * 1024 * 1024):
@@ -59,11 +60,15 @@ def main():
                     index += 1
         else:
             shutil.copyfile(src, lib_dir / name)
+    for old in lib_dir.glob("libggml*.so.0.*"):
+        if ".part" not in old.name:
+            old.unlink()
+    (lib_dir / "libnemo_speech_asr_c.so.1").unlink(missing_ok=True)
     notices = {
         repo / "LICENSE": "NeMo-Speech-LICENSE",
         repo / "NOTICE": "NeMo-Speech-NOTICE",
         repo / "THIRD_PARTY_NOTICES.md": "NeMo-Speech-THIRD_PARTY_NOTICES.md",
-        repo / "ggml/LICENSE": "ggml-LICENSE",
+        repo / "llama.cpp/LICENSE": "ggml-LICENSE",
     }
     sp_licenses = args.sentencepiece_prefix / "share/licenses/nemo-speech/third_party/sentencepiece"
     for name in ("LICENSE", "absl-LICENSE", "protobuf-lite-LICENSE", "darts-clone-LICENSE"):

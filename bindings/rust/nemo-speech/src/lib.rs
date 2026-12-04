@@ -328,6 +328,7 @@ impl Recognizer {
             postproc: postproc.as_ref().map_or(ptr::null(), |v| v),
             diar: diar.as_ref().map_or(ptr::null(), |v| v),
             batching: batching.as_ref().map_or(ptr::null(), |v| v),
+            salm: ptr::null(),
         };
         let mut raw = ptr::null_mut();
         check(unsafe { sys::nemo_speech_asr_create(&native, &mut raw) })?;

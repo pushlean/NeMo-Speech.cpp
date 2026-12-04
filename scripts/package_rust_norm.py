@@ -8,6 +8,12 @@ import subprocess
 def package_norm(native_bin, prefix, library_dir, license_dir):
     prefix = Path(prefix)
     dynamic = subprocess.check_output(["readelf", "-d", str(native_bin / "libnemo_speech_asr.so")], text=True)
+    normalizer = "libnemo_speech_text_normalization.so"
+    if f"Shared library: [{normalizer}]" in dynamic:
+        shutil.copyfile(native_bin / normalizer, library_dir / normalizer)
+        dynamic = subprocess.check_output(["readelf", "-d", str(native_bin / normalizer)], text=True)
+    else:
+        (library_dir / normalizer).unlink(missing_ok=True)
     if "Shared library: [libsparrowhawk.so.0]" not in dynamic:
         raise RuntimeError("ASR library has no normalization support; build with NEMO_SPEECH_WITH_NORM=ON")
     for stem, soname in (("libfst", "libfst.so.26"), ("libfstfar", "libfstfar.so.26"),

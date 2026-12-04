@@ -15,8 +15,8 @@ if [ ! -f "$SP/lib/libsentencepiece.a" ]; then
     PREFIX="$SP" bash "$ROOT/scripts/build_sentencepiece_static.sh" \
         "$ROOT/target/nemo-speech-deps/x86_64-unknown-linux-gnu/sentencepiece-build"
 fi
-if [ ! -f "$ROOT/ggml/CMakeLists.txt" ]; then
-    echo "ggml submodule is missing; run git submodule update --init ggml" >&2
+if [ ! -f "$ROOT/llama.cpp/ggml/CMakeLists.txt" ]; then
+    echo "llama.cpp submodule is missing; run git submodule update --init llama.cpp" >&2
     exit 1
 fi
 mkdir -p "$WORK"
@@ -25,14 +25,11 @@ mkdir -p "$SOURCE/third_party"
 for name in CMakeLists.txt VERSION LICENSE NOTICE THIRD_PARTY_NOTICES.md README.md CONTRIBUTING.md; do
     cp "$ROOT/$name" "$SOURCE/$name"
 done
-for name in include src cmake kernels ggml-patches models docs config; do
+for name in include src cmake kernels patches models docs config; do
     cp -a "$ROOT/$name" "$SOURCE/$name"
 done
 cp -a "$ROOT/third_party/miniaudio" "$SOURCE/third_party/miniaudio"
-git clone --quiet --local --no-hardlinks "$ROOT/ggml" "$SOURCE/ggml"
-for patch in "$SOURCE"/ggml-patches/*.patch; do
-    git -C "$SOURCE/ggml" apply "$patch"
-done
+git clone --quiet --local --no-hardlinks "$ROOT/llama.cpp" "$SOURCE/llama.cpp"
 
 docker build -q -t "$IMAGE" -f "$ROOT/docker/Dockerfile.rust-prebuilt-cuda" "$ROOT/docker" >/dev/null
 docker run --rm --user "$(id -u):$(id -g)" -v "$ROOT:/repo" -w /repo \
@@ -62,7 +59,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
           -DSENTENCEPIECE_INCLUDE_DIR=/sentencepiece/include \
           -DSENTENCEPIECE_STATIC_LIB=/sentencepiece/lib/libsentencepiece.a
         cmake --build /work/build --target nemo_speech_asr_c --parallel 6
-        architectures="$(cuobjdump --list-elf /work/build/bin/libggml-cuda.so.0.12.0 | grep -Eo "sm_[0-9]+a?" | sort -u)"
+        architectures="$(cuobjdump --list-elf /work/build/bin/libggml-cuda.so.0 | grep -Eo "sm_[0-9]+a?" | sort -u)"
         for arch in sm_75 sm_80 sm_86 sm_89 sm_90 sm_120a sm_121a; do
             if ! grep -qx "$arch" <<<"$architectures"; then
                 echo "missing CUDA device code for $arch" >&2

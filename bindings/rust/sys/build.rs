@@ -53,24 +53,24 @@ fn find_link_dir(root: &Path) -> Option<PathBuf> {
 }
 
 const CPU_LIBRARIES: [&str; 5] = [
-    "libnemo_speech_asr_c.so.1",
+    "libnemo_speech_asr_c.so.2",
     "libnemo_speech_asr.so",
-    "libggml.so.0.12.0",
-    "libggml-base.so.0.12.0",
-    "libggml-cpu.so.0.12.0",
+    "libggml.so.0",
+    "libggml-base.so.0",
+    "libggml-cpu.so.0",
 ];
 const CUDA_LIBRARIES: [&str; 6] = [
-    "libnemo_speech_asr_c.so.1",
+    "libnemo_speech_asr_c.so.2",
     "libnemo_speech_asr.so",
-    "libggml.so.0.12.0",
-    "libggml-base.so.0.12.0",
-    "libggml-cpu.so.0.12.0",
-    "libggml-cuda.so.0.12.0",
+    "libggml.so.0",
+    "libggml-base.so.0",
+    "libggml-cpu.so.0",
+    "libggml-cuda.so.0",
 ];
 
 fn cuda_parts(bundle: &Path) -> Vec<PathBuf> {
     let command = "bash scripts/build_rust_prebuilt_cuda_linux_x86_64.sh";
-    let prefix = "libggml-cuda.so.0.12.0.part";
+    let prefix = "libggml-cuda.so.0.part";
     let mut parts = fs::read_dir(bundle)
         .expect("read CUDA bundle")
         .map(|entry| entry.expect("CUDA bundle entry").path())
@@ -119,7 +119,7 @@ fn link_prebuilt(bundle_name: &str, libraries: &[&str], cuda: bool) {
         assert!(bundle.join("libsparrowhawk.so.0").is_file(), "prebuilt bundle has no normalization runtime; regenerate it with NEMO_SPEECH_WITH_NORM=ON");
     }
     for name in libraries {
-        if cuda && *name == "libggml-cuda.so.0.12.0" {
+        if cuda && *name == "libggml-cuda.so.0" {
             for part in cuda_parts(&bundle) {
                 println!("cargo:rerun-if-changed={}", part.display());
             }
@@ -137,7 +137,7 @@ fn link_prebuilt(bundle_name: &str, libraries: &[&str], cuda: bool) {
     }
     fs::create_dir_all(&out).expect("create prebuilt library directory");
     for name in libraries {
-        if cuda && *name == "libggml-cuda.so.0.12.0" {
+        if cuda && *name == "libggml-cuda.so.0" {
             let mut target = fs::File::create(out.join(name)).expect("create CUDA library");
             for part in cuda_parts(&bundle) {
                 io::copy(
@@ -151,19 +151,13 @@ fn link_prebuilt(bundle_name: &str, libraries: &[&str], cuda: bool) {
         }
     }
     let mut aliases = vec![
-        ("libnemo_speech_asr_c.so", "libnemo_speech_asr_c.so.1"),
-        ("libggml.so", "libggml.so.0.12.0"),
-        ("libggml.so.0", "libggml.so.0.12.0"),
-        ("libggml-base.so", "libggml-base.so.0.12.0"),
-        ("libggml-base.so.0", "libggml-base.so.0.12.0"),
-        ("libggml-cpu.so", "libggml-cpu.so.0.12.0"),
-        ("libggml-cpu.so.0", "libggml-cpu.so.0.12.0"),
+        ("libnemo_speech_asr_c.so", "libnemo_speech_asr_c.so.2"),
+        ("libggml.so", "libggml.so.0"),
+        ("libggml-base.so", "libggml-base.so.0"),
+        ("libggml-cpu.so", "libggml-cpu.so.0"),
     ];
     if cuda {
-        aliases.extend([
-            ("libggml-cuda.so", "libggml-cuda.so.0.12.0"),
-            ("libggml-cuda.so.0", "libggml-cuda.so.0.12.0"),
-        ]);
+        aliases.push(("libggml-cuda.so", "libggml-cuda.so.0"));
     }
     for (link, target) in aliases {
         #[cfg(unix)]
@@ -175,7 +169,10 @@ fn link_prebuilt(bundle_name: &str, libraries: &[&str], cuda: bool) {
     for entry in fs::read_dir(&bundle).expect("read normalization bundle") {
         let path = entry.expect("normalization bundle entry").path();
         let name = path.file_name().unwrap().to_string_lossy();
-        if name.starts_with("libfst") || name.starts_with("libsparrowhawk") {
+        if name.starts_with("libfst")
+            || name.starts_with("libsparrowhawk")
+            || name == "libnemo_speech_text_normalization.so"
+        {
             println!("cargo:rerun-if-changed={}", path.display());
             fs::copy(&path, out.join(path.file_name().unwrap()))
                 .expect("copy normalization library");
@@ -241,8 +238,8 @@ fn main() {
         "include",
         "cmake",
         "kernels",
-        "ggml",
-        "ggml-patches",
+        "llama.cpp",
+        "patches",
     ] {
         println!("cargo:rerun-if-changed={}", root.join(path).display());
     }
@@ -259,10 +256,10 @@ fn main() {
             .find(|dir| find_link_dir(dir).is_some())
             .expect("NEMO_SPEECH_DIR must contain the ASR C shared library in lib, lib64, or bin")
     } else {
-        let ggml = root.join("ggml/CMakeLists.txt");
+        let llama = root.join("llama.cpp");
         assert!(
-            ggml.is_file(),
-            "ggml submodule is missing; run git submodule update --init ggml"
+            llama.join("ggml/CMakeLists.txt").is_file(),
+            "llama.cpp submodule is missing; run git submodule update --init llama.cpp"
         );
         let source = out.join("native-source");
         if source.exists() {
@@ -286,7 +283,7 @@ fn main() {
             "src",
             "cmake",
             "kernels",
-            "ggml-patches",
+            "patches",
             "models",
             "docs",
             "config",
@@ -294,32 +291,13 @@ fn main() {
         ] {
             copy_tree(&root.join(name), &source.join(name));
         }
-        if backend == "cuda" || backend == "metal" {
-            // Clone the pinned commit even if the checkout's submodule has
-            // already been patched by scripts/configure.sh.
-            run(Command::new("git")
-                .arg("clone")
-                .arg("--quiet")
-                .arg("--local")
-                .arg("--no-hardlinks")
-                .arg(root.join("ggml"))
-                .arg(source.join("ggml")));
-            let mut patches = fs::read_dir(source.join("ggml-patches"))
-                .expect("read ggml patches")
-                .map(|e| e.unwrap().path())
-                .filter(|p| p.extension().is_some_and(|e| e == "patch"))
-                .collect::<Vec<_>>();
-            patches.sort();
-            assert!(!patches.is_empty(), "no ggml patches found");
-            for patch in patches {
-                run(Command::new("git")
-                    .arg("apply")
-                    .arg(&patch)
-                    .current_dir(source.join("ggml")));
-            }
-        } else {
-            copy_tree(&root.join("ggml"), &source.join("ggml"));
-        }
+        run(Command::new("git")
+            .arg("clone")
+            .arg("--quiet")
+            .arg("--local")
+            .arg("--no-hardlinks")
+            .arg(&llama)
+            .arg(source.join("llama.cpp")));
         let build = out.join("native-build");
         let sentencepiece_prefix =
             if let Some(prefix) = env::var_os("NEMO_SPEECH_SENTENCEPIECE_PREFIX") {
@@ -411,7 +389,7 @@ fn main() {
             ))
             .arg(format!(
                 "-DNEMO_SPEECH_GGML_PATCHED={}",
-                if backend == "cuda" || backend == "metal" {
+                if backend == "cuda" {
                     "ON"
                 } else {
                     "OFF"

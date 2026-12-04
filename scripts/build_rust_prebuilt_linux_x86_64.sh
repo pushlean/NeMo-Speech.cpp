@@ -35,8 +35,8 @@ if [ "${#missing_tools[@]}" -gt 0 ]; then
     echo "  sudo apt install build-essential cmake git python3 binutils coreutils" >&2
     exit 1
 fi
-if [ ! -f "$ROOT/ggml/CMakeLists.txt" ]; then
-    echo "ggml submodule is missing; run git submodule update --init ggml" >&2
+if [ ! -f "$ROOT/llama.cpp/ggml/CMakeLists.txt" ]; then
+    echo "llama.cpp submodule is missing; run git submodule update --init llama.cpp" >&2
     exit 1
 fi
 if [ "$NORM" = ON ]; then
@@ -64,11 +64,11 @@ mkdir -p "$SOURCE/third_party"
 for name in CMakeLists.txt VERSION LICENSE NOTICE THIRD_PARTY_NOTICES.md README.md CONTRIBUTING.md; do
     cp "$ROOT/$name" "$SOURCE/$name"
 done
-for name in include src cmake kernels ggml-patches models docs config; do
+for name in include src cmake kernels patches models docs config; do
     cp -a "$ROOT/$name" "$SOURCE/$name"
 done
 cp -a "$ROOT/third_party/miniaudio" "$SOURCE/third_party/miniaudio"
-git clone --quiet --local --no-hardlinks "$ROOT/ggml" "$SOURCE/ggml"
+git clone --quiet --local --no-hardlinks "$ROOT/llama.cpp" "$SOURCE/llama.cpp"
 
 cmake -S "$SOURCE" -B "$BUILD" \
     -DCMAKE_BUILD_TYPE=Release \

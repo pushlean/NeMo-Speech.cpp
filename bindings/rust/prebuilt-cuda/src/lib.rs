@@ -17,26 +17,29 @@ pub fn copy_shared_libraries(directory: impl AsRef<Path>) -> io::Result<()> {
         .join("../sys/prebuilt/x86_64-unknown-linux-gnu-cuda13/lib");
     let directory = directory.as_ref();
     fs::create_dir_all(directory)?;
-    for (name, source_name) in [
-        ("libnemo_speech_asr_c.so.1", "libnemo_speech_asr_c.so.1"),
-        ("libnemo_speech_asr.so", "libnemo_speech_asr.so"),
-        ("libggml.so.0", "libggml.so.0.12.0"),
-        ("libggml-base.so.0", "libggml-base.so.0.12.0"),
-        ("libggml-cpu.so.0", "libggml-cpu.so.0.12.0"),
+    for name in [
+        "libnemo_speech_asr_c.so.2",
+        "libnemo_speech_asr.so",
+        "libggml.so.0",
+        "libggml-base.so.0",
+        "libggml-cpu.so.0",
     ] {
-        fs::copy(source.join(source_name), directory.join(name))?;
+        fs::copy(source.join(name), directory.join(name))?;
     }
     for entry in fs::read_dir(&source)? {
         let path = entry?.path();
         let name = path.file_name().unwrap().to_string_lossy();
-        if name.starts_with("libfst") || name.starts_with("libsparrowhawk") {
+        if name.starts_with("libfst")
+            || name.starts_with("libsparrowhawk")
+            || name == "libnemo_speech_text_normalization.so"
+        {
             fs::copy(&path, directory.join(path.file_name().unwrap()))?;
         }
     }
     let mut target = fs::File::create(directory.join("libggml-cuda.so.0"))?;
     let mut count = 0;
     loop {
-        let part = source.join(format!("libggml-cuda.so.0.12.0.part{count:02}"));
+        let part = source.join(format!("libggml-cuda.so.0.part{count:02}"));
         if !part.is_file() {
             break;
         }
