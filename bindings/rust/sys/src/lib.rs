@@ -111,6 +111,11 @@ pub struct nemo_speech_asr_salm_config {
     pub mtp_draft: i32,
     pub n_cpu_moe: i32,
     pub batched: i32,
+    pub n_ctx_per_sequence: i32,
+    pub max_context: i32,
+    pub n_batch: i32,
+    pub encoder_max_batch: i32,
+    pub encoder_ahead_seconds: i32,
 }
 #[repr(C)]
 pub struct nemo_speech_asr_recognizer_config {
@@ -150,9 +155,11 @@ pub struct nemo_speech_asr_recognition_options {
     pub enable_speaker_diarization: bool,
     pub max_speaker_count: i32,
     pub interim_words: bool,
+    pub instructions: *const c_char,
 }
 
 extern "C" {
+    pub fn nemo_speech_asr_native_nvfp4(gpu: i32) -> bool;
     pub fn nemo_speech_asr_recognition_options_default() -> nemo_speech_asr_recognition_options;
     pub fn nemo_speech_asr_create(
         cfg: *const nemo_speech_asr_recognizer_config,

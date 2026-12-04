@@ -14,6 +14,7 @@
 #include "diar/diarizer.h"
 #include "errors.h"
 #include "nemo_speech/asr.h"
+#include "ggml-backend.h"
 #include "nemo_speech/diar.h"
 #include "recognizer.h"
 #include "types.h"
@@ -197,6 +198,16 @@ to_config(const nemo_speech_asr_recognizer_config* c) {
             cfg.salm.mtp_draft = s->mtp_draft;
         if (HAS_FIELD(s, nemo_speech_asr_salm_config, n_cpu_moe) && s->n_cpu_moe > 0)
             cfg.salm.n_cpu_moe = s->n_cpu_moe;
+        if (HAS_FIELD(s, nemo_speech_asr_salm_config, n_ctx_per_sequence) && s->n_ctx_per_sequence > 0)
+            cfg.salm.n_ctx_per_sequence = s->n_ctx_per_sequence;
+        if (HAS_FIELD(s, nemo_speech_asr_salm_config, max_context) && s->max_context > 0)
+            cfg.salm.max_context = s->max_context;
+        if (HAS_FIELD(s, nemo_speech_asr_salm_config, n_batch) && s->n_batch > 0)
+            cfg.salm.n_batch = s->n_batch;
+        if (HAS_FIELD(s, nemo_speech_asr_salm_config, encoder_max_batch) && s->encoder_max_batch > 0)
+            cfg.salm.encoder_max_batch = s->encoder_max_batch;
+        if (HAS_FIELD(s, nemo_speech_asr_salm_config, encoder_ahead_seconds) && s->encoder_ahead_seconds >= 0)
+            cfg.salm.encoder_ahead_seconds = s->encoder_ahead_seconds;
         if (HAS_FIELD(s, nemo_speech_asr_salm_config, batched) && s->batched >= 0)
             cfg.salm.batched = s->batched != 0;
     }
@@ -240,6 +251,8 @@ to_options(const nemo_speech_asr_recognition_options* o) {
             opts.speech_contexts.push_back(std::move(b));
         }
     }
+    if (HAS_FIELD(o, nemo_speech_asr_recognition_options, instructions))
+        opts.speechlm.instructions = str_or_empty(o->instructions);
     return opts;
 }
 
@@ -287,6 +300,13 @@ guard(F&& f) {
 
 extern "C" {
 
+bool nemo_speech_asr_native_nvfp4(int32_t gpu) {
+    auto reg = ggml_backend_reg_by_name("CUDA");
+    if (!reg) return false;
+    auto query = reinterpret_cast<bool (*)(int)>(ggml_backend_reg_get_proc_address(reg, "nemo_speech_cuda_native_nvfp4"));
+    return query && query(gpu);
+}
+
 nemo_speech_asr_recognition_options
 nemo_speech_asr_recognition_options_default(void) {
     nemo_speech_asr_recognition_options o;
@@ -303,6 +323,7 @@ nemo_speech_asr_salm_config_default(void) {
     c.size = sizeof(c);
     c.mtp_draft = -1;  // library default
     c.batched = -1;
+    c.encoder_ahead_seconds = -1;
     return c;
 }
 

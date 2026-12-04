@@ -20,6 +20,9 @@ pub fn copy_shared_libraries(directory: impl AsRef<Path>) -> io::Result<()> {
     for name in [
         "libnemo_speech_asr_c.so.2",
         "libnemo_speech_asr.so",
+        "libnemo_speech_speechlm.so",
+        "libllama.so.0",
+        "libllama-common.so.0",
         "libggml.so.0",
         "libggml-base.so.0",
         "libggml-cpu.so.0",

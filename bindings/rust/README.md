@@ -114,8 +114,11 @@ If any are absent, an app linked to this crate fails at startup. The app does
 not need `nvcc`. Set `RecognizerConfig::gpu` to a device index such as `0` to
 use CUDA.
 
-The build targets Turing, Ampere, Ada, Hopper, and Blackwell GPUs (compute
-capabilities 7.5, 8.x, 8.9, 9.0, 12.0, and 12.1). CUDA 13 requires a compatible
+By default, the build targets only the architectures of local GPUs detected by
+host `nvidia-smi`, deduplicating architectures when multiple GPUs are present.
+Use `--all` for a distribution bundle targeting Turing, Ampere, Ada, Hopper,
+and Blackwell GPUs (compute capabilities 7.5, 8.0, 8.6, 8.9, 9.0, 12.0, and 12.1).
+CUDA 13 requires a compatible
 R580-or-newer driver; use the CUDA 13.0 release notes to confirm support for a
 specific driver and GPU. The bundled binaries also require system glibc
 symbols through `GLIBC_2.38`, libstdc++ through `GLIBCXX_3.4.32`, and libgcc.
@@ -134,7 +137,17 @@ bash scripts/build_rust_prebuilt_cuda_linux_x86_64.sh
 cargo build --manifest-path bindings/rust/prebuilt-cuda/Cargo.toml
 ```
 
-The build script compiles code for the supported GPU architectures and checks
+To build for all supported architectures, including on a host without GPU access:
+
+```sh
+bash scripts/build_rust_prebuilt_cuda_linux_x86_64.sh --all
+```
+
+Local builds require working host GPU driver access; detection failures stop the
+script before build directories are removed. Blackwell 12.0 and 12.1 use the
+architecture-specific `120a` and `121a` targets for native FP4 support.
+
+The build script compiles code for the selected GPU architectures and checks
 that the output dynamically links the system CUDA runtime, cuBLAS, and driver.
 The large `libggml-cuda` binary is generated as numbered 64 MiB parts in the
 ignored bundle; Cargo reassembles it for linking, and the copy helper reassembles it for app

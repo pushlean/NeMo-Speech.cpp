@@ -169,6 +169,11 @@ typedef struct nemo_speech_asr_salm_config {
     // 1: the batched CUDA path where available; 0: the upstream llama.cpp path (less GPU memory,
     // no MTP); < 0 = default (1).
     int32_t batched;
+    int32_t n_ctx_per_sequence; // <= 0 = library default
+    int32_t max_context; // <= 0 = library default
+    int32_t n_batch; // <= 0 = library default
+    int32_t encoder_max_batch; // <= 0 = library default
+    int32_t encoder_ahead_seconds; // < 0 = default; 0 = unlimited
 } nemo_speech_asr_salm_config;
 
 typedef struct nemo_speech_asr_recognizer_config {
@@ -223,6 +228,7 @@ typedef struct nemo_speech_asr_recognition_options {
     // interim_results and enable_word_time_offsets (or speaker diarization).
     // Words and their timings may change until the utterance is final.
     bool interim_words;
+    const char* instructions; // SALM client instruction; NULL = served default
 } nemo_speech_asr_recognition_options;
 
 // Zero-initialized structs with `size` set to the current sizeof, holding the
@@ -321,6 +327,9 @@ NEMO_SPEECH_ASR_API const char* nemo_speech_asr_result_language_code(
     const nemo_speech_asr_result* result, size_t alt, size_t i);
 
 NEMO_SPEECH_ASR_API void nemo_speech_asr_result_destroy(nemo_speech_asr_result* result);
+
+// Native NVFP4 kernels are available for the selected CUDA device. False on other backends.
+NEMO_SPEECH_ASR_API bool nemo_speech_asr_native_nvfp4(int32_t gpu);
 
 // ---- Misc ----
 

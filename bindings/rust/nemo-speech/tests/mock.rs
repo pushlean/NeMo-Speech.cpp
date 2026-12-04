@@ -71,3 +71,35 @@ fn interim_words_are_forwarded_and_copied() {
     // The copied interim words remain valid after subsequent polls.
     assert_eq!(result.alternatives[0].words[0].start_time_ms, 10);
 }
+
+#[test]
+fn salm_memory_profile_and_instructions_cross_the_abi() {
+    if std::env::var_os("NEMO_SPEECH_TEST_MOCK").is_none() {
+        return;
+    }
+    let mut salm = nemo_speech::SalmConfig::default();
+    salm.encoder_path = Some("encoder.gguf".into());
+    salm.max_sequences = 1;
+    salm.n_cpu_moe = 32;
+    salm.mtp_draft = 0;
+    salm.batched = false;
+    salm.n_ctx_per_sequence = 32768;
+    salm.max_context = 32768;
+    salm.n_batch = 512;
+    salm.encoder_max_batch = 1;
+    salm.encoder_ahead_seconds = 600;
+    let mut config = RecognizerConfig::new("decoder.gguf");
+    config.salm = Some(salm);
+    let recognizer = Recognizer::new(&config).unwrap();
+    let options = RecognitionOptions {
+        instructions: Some("Transcribe the nearest speaker.".into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        recognizer
+            .recognize(&[0.0; 160], 16000, &options)
+            .unwrap()
+            .text(),
+        Some("hello world")
+    );
+}

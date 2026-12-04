@@ -52,16 +52,22 @@ fn find_link_dir(root: &Path) -> Option<PathBuf> {
     None
 }
 
-const CPU_LIBRARIES: [&str; 5] = [
+const CPU_LIBRARIES: [&str; 8] = [
     "libnemo_speech_asr_c.so.2",
     "libnemo_speech_asr.so",
+    "libnemo_speech_speechlm.so",
+    "libllama.so.0",
+    "libllama-common.so.0",
     "libggml.so.0",
     "libggml-base.so.0",
     "libggml-cpu.so.0",
 ];
-const CUDA_LIBRARIES: [&str; 6] = [
+const CUDA_LIBRARIES: [&str; 9] = [
     "libnemo_speech_asr_c.so.2",
     "libnemo_speech_asr.so",
+    "libnemo_speech_speechlm.so",
+    "libllama.so.0",
+    "libllama-common.so.0",
     "libggml.so.0",
     "libggml-base.so.0",
     "libggml-cpu.so.0",
@@ -375,6 +381,7 @@ fn main() {
             .arg("-DNEMO_SPEECH_BUILD_DIAR=OFF")
             .arg("-DNEMO_SPEECH_BUILD_TTS=OFF")
             .arg("-DNEMO_SPEECH_BUILD_NMT=OFF")
+            .arg("-DNEMO_SPEECH_BUILD_SPEECHLM=ON")
             .arg("-DNEMO_SPEECH_BUILD_CLI=OFF")
             .arg("-DNEMO_SPEECH_BUILD_TESTS=OFF")
             .arg("-DNEMO_SPEECH_BUILD_EXAMPLES=OFF")
@@ -389,11 +396,7 @@ fn main() {
             ))
             .arg(format!(
                 "-DNEMO_SPEECH_GGML_PATCHED={}",
-                if backend == "cuda" {
-                    "ON"
-                } else {
-                    "OFF"
-                }
+                if backend == "cuda" { "ON" } else { "OFF" }
             ));
         if sp_archive.is_file() {
             if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {

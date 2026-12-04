@@ -16,12 +16,23 @@ nemo_speech_asr_recognition_options nemo_speech_asr_recognition_options_default(
 }
 nemo_speech_asr_status nemo_speech_asr_create(const nemo_speech_asr_recognizer_config* cfg, nemo_speech_asr_recognizer** out) {
     if (!cfg || cfg->size != sizeof(*cfg) || !cfg->model || !cfg->model->path || !out) return NEMO_SPEECH_ASR_ERROR_INVALID_ARGUMENT;
+    if (cfg->salm) {
+        const nemo_speech_asr_salm_config* s = cfg->salm;
+        if (s->size != sizeof(*s) || !s->encoder_path || strcmp(s->encoder_path, "encoder.gguf") ||
+            s->max_sequences != 1 || s->n_cpu_moe != 32 || s->mtp_draft != 0 || s->batched != 0 ||
+            s->n_ctx_per_sequence != 32768 || s->max_context != 32768 || s->n_batch != 512 ||
+            s->encoder_max_batch != 1 || s->encoder_ahead_seconds != 600)
+            return NEMO_SPEECH_ASR_ERROR_INVALID_ARGUMENT;
+    }
     *out = calloc(1, sizeof(**out));
+    if (*out) (*out)->marker = cfg->salm != NULL;
     return *out ? NEMO_SPEECH_ASR_OK : NEMO_SPEECH_ASR_ERROR_OUT_OF_MEMORY;
 }
 void nemo_speech_asr_destroy(nemo_speech_asr_recognizer* r) { free(r); }
 nemo_speech_asr_status nemo_speech_asr_recognize_f32(nemo_speech_asr_recognizer* r, const nemo_speech_asr_recognition_options* o, const float* samples, size_t n, int32_t rate, nemo_speech_asr_result** out) {
     (void)samples; (void)n; (void)rate;
+    if (r && r->marker && (!o || !o->instructions || strcmp(o->instructions, "Transcribe the nearest speaker.") || o->speech_context_count))
+        return NEMO_SPEECH_ASR_ERROR_INVALID_ARGUMENT;
     if (!r || !o || o->size != sizeof(*o) || !out) return NEMO_SPEECH_ASR_ERROR_INVALID_ARGUMENT;
     if (o->speech_context_count && (!o->speech_contexts || !o->speech_contexts[0].phrases ||
         strcmp(o->speech_contexts[0].phrases[0], "hello") != 0)) return NEMO_SPEECH_ASR_ERROR_INVALID_ARGUMENT;
@@ -72,3 +83,5 @@ const char* nemo_speech_asr_result_language_code(const nemo_speech_asr_result* r
 void nemo_speech_asr_result_destroy(nemo_speech_asr_result* r) { free(r); }
 const char* nemo_speech_asr_last_error(void) { return error; }
 const char* nemo_speech_asr_version(void) { return "0.1.0-mock"; }
+
+bool nemo_speech_asr_native_nvfp4(int32_t gpu) { (void)gpu; return false; }

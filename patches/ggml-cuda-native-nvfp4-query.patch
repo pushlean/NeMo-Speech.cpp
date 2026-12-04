@@ -1,0 +1,16 @@
+--- a/ggml/src/ggml-cuda/ggml-cuda.cu
++++ b/ggml/src/ggml-cuda/ggml-cuda.cu
+@@ -5756,6 +5756,13 @@
+     if (strcmp(name, "ggml_backend_comm_allreduce_tensor") == 0) {
+         return (void *)ggml_backend_cuda_comm_allreduce_tensor;
+     }
++    if (strcmp(name, "nemo_speech_cuda_native_nvfp4") == 0) {
++        static auto native_nvfp4 = +[](int device) -> bool {
++            return device >= 0 && device < ggml_cuda_info().device_count &&
++                blackwell_mma_available(ggml_cuda_info().devices[device].cc);
++        };
++        return (void *)native_nvfp4;
++    }
+     if (strcmp(name, "ggml_backend_register_host_buffer") == 0) {
+         return (void *)ggml_backend_cuda_register_host_buffer;
+     }

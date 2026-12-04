@@ -142,10 +142,42 @@ pub struct BatchingConfig {
     pub ingress_cohort_delay_us: i32,
     pub state_arena_slots: i32,
 }
+/// Speech-LLM startup configuration. Defaults match the native library.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub struct SalmConfig {
+    pub encoder_path: Option<PathBuf>,
+    pub max_sequences: i32,
+    pub mtp_draft: i32,
+    pub n_cpu_moe: i32,
+    pub batched: bool,
+    pub n_ctx_per_sequence: i32,
+    pub max_context: i32,
+    pub n_batch: i32,
+    pub encoder_max_batch: i32,
+    pub encoder_ahead_seconds: i32,
+}
+impl Default for SalmConfig {
+    fn default() -> Self {
+        Self {
+            encoder_path: None,
+            max_sequences: 16,
+            mtp_draft: 7,
+            n_cpu_moe: 0,
+            batched: true,
+            n_ctx_per_sequence: 8192,
+            max_context: 73728,
+            n_batch: 2048,
+            encoder_max_batch: 16,
+            encoder_ahead_seconds: 20000,
+        }
+    }
+}
 #[derive(Debug, Clone)]
 pub struct RecognizerConfig {
     pub model_path: PathBuf,
     pub model_name: Option<String>,
+    pub salm: Option<SalmConfig>,
     pub gpu: i32,
     pub streaming: Option<StreamingConfig>,
     pub decoder: Option<DecoderConfig>,
@@ -160,6 +192,7 @@ impl RecognizerConfig {
         Self {
             model_path: model_path.into(),
             model_name: None,
+            salm: None,
             gpu: -1,
             streaming: None,
             decoder: None,
@@ -317,6 +350,28 @@ impl Recognizer {
                 ingress_cohort_delay_us: v.ingress_cohort_delay_us,
                 state_arena_slots: v.state_arena_slots,
             });
+        let encoder_path = config
+            .salm
+            .as_ref()
+            .map(|v| optional_path(&v.encoder_path))
+            .transpose()?
+            .flatten();
+        let salm = config
+            .salm
+            .as_ref()
+            .map(|v| sys::nemo_speech_asr_salm_config {
+                size: std::mem::size_of::<sys::nemo_speech_asr_salm_config>(),
+                encoder_path: ptr_or_null(&encoder_path),
+                max_sequences: v.max_sequences,
+                mtp_draft: v.mtp_draft,
+                n_cpu_moe: v.n_cpu_moe,
+                batched: i32::from(v.batched),
+                n_ctx_per_sequence: v.n_ctx_per_sequence,
+                max_context: v.max_context,
+                n_batch: v.n_batch,
+                encoder_max_batch: v.encoder_max_batch,
+                encoder_ahead_seconds: v.encoder_ahead_seconds,
+            });
         let native = sys::nemo_speech_asr_recognizer_config {
             size: std::mem::size_of::<sys::nemo_speech_asr_recognizer_config>(),
             backend: &backend,
@@ -328,7 +383,7 @@ impl Recognizer {
             postproc: postproc.as_ref().map_or(ptr::null(), |v| v),
             diar: diar.as_ref().map_or(ptr::null(), |v| v),
             batching: batching.as_ref().map_or(ptr::null(), |v| v),
-            salm: ptr::null(),
+            salm: salm.as_ref().map_or(ptr::null(), |v| v),
         };
         let mut raw = ptr::null_mut();
         check(unsafe { sys::nemo_speech_asr_create(&native, &mut raw) })?;
@@ -410,6 +465,7 @@ pub struct RecognitionOptions {
     /// Requires `interim_results` and `enable_word_time_offsets` (or speaker
     /// diarization). Words and timings may change until the final result.
     pub interim_words: bool,
+    pub instructions: Option<String>,
 }
 impl Default for RecognitionOptions {
     fn default() -> Self {
@@ -428,6 +484,7 @@ impl Default for RecognitionOptions {
             enable_speaker_diarization: v.enable_speaker_diarization,
             max_speaker_count: v.max_speaker_count,
             interim_words: v.interim_words,
+            instructions: None,
         }
     }
 }
@@ -437,6 +494,7 @@ fn with_options<T>(
 ) -> Result<T> {
     let request_id = optional_string(&options.request_id)?;
     let language_code = optional_string(&options.language_code)?;
+    let instructions = optional_string(&options.instructions)?;
     let phrases = options
         .speech_contexts
         .iter()
@@ -482,6 +540,7 @@ fn with_options<T>(
         enable_speaker_diarization: options.enable_speaker_diarization,
         max_speaker_count: options.max_speaker_count,
         interim_words: options.interim_words,
+        instructions: ptr_or_null(&instructions),
     };
     f(&native)
 }
@@ -623,4 +682,9 @@ fn collect_result(raw: *mut sys::nemo_speech_asr_result) -> Result<RecognitionRe
 
 pub fn version() -> String {
     unsafe { owned_string(sys::nemo_speech_asr_version()) }
+}
+
+/// Whether this build and CUDA device have native NVFP4 kernels.
+pub fn native_nvfp4(gpu: i32) -> bool {
+    unsafe { sys::nemo_speech_asr_native_nvfp4(gpu) }
 }

@@ -12,6 +12,9 @@ from package_rust_norm import package_norm
 LIBRARIES = (
     "libnemo_speech_asr_c.so.2",
     "libnemo_speech_asr.so",
+    "libnemo_speech_speechlm.so",
+    "libllama.so.0",
+    "libllama-common.so.0",
     "libggml.so.0",
     "libggml-base.so.0",
     "libggml-cpu.so.0",
@@ -39,7 +42,10 @@ def main():
             parser.error(f"not a Linux x86_64 library: {src}")
         dynamic = subprocess.check_output(["readelf", "-d", str(src)], text=True)
         needs_bundle = any(f"Shared library: [{dependency}]" in dynamic for dependency in (
-            "libnemo_speech_asr.so", "libggml.so.0", "libggml-base.so.0", "libggml-cpu.so.0"
+            "libnemo_speech_asr.so",
+    "libnemo_speech_speechlm.so",
+    "libllama.so.0",
+    "libllama-common.so.0", "libggml.so.0", "libggml-base.so.0", "libggml-cpu.so.0"
         ))
         if needs_bundle and ("RUNPATH" not in dynamic or "$ORIGIN" not in dynamic):
             parser.error(f"library must resolve bundled dependencies using $ORIGIN: {src}")
